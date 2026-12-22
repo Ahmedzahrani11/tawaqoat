@@ -3,7 +3,7 @@
   --night: #10233f; --ink: #10233f; --bar: #10233f; --bar-2: #1d3860; --solid: #10233f; --solid-2: #1d3860; --on-solid: #fff; --panel: #10233f;
   --sky: #dfe9f3; --sheet: #fff; --line: #c9d7e5; --muted: #52657e; --lane: #c6d8ea; --zero: #e6ebf0; --field: #8197ae;
   --gold: #f2b705; --good: #117a55; --good-bg: #d5efe4; --live: #cf2a20; --cobalt: #1f4fd8;
-  --display: "Lalezar", "Readex Pro", Tahoma, sans-serif; --body: "Readex Pro", Tahoma, Arial, sans-serif;
+  --display: "Lalezar", "IBM Plex Sans", "Readex Pro", Tahoma, sans-serif; --body: "IBM Plex Sans", "Readex Pro", Tahoma, Arial, sans-serif;
 }
 [data-theme=dark] {
   color-scheme: dark;
