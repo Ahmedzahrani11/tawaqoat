@@ -26,12 +26,12 @@ const TEAMS = {
   "juventus": "يوفنتوس", "internazionale": "إنتر ميلان", "ac milan": "ميلان", "napoli": "نابولي", "as roma": "روما", "atalanta": "أتالانتا", "como": "كومو", "bologna": "بولونيا",
   "benfica": "بنفيكا", "sporting cp": "سبورتينغ لشبونة", "fc porto": "بورتو", "porto": "بورتو", "ajax amsterdam": "أياكس", "ajax": "أياكس", "psv eindhoven": "آيندهوفن", "feyenoord rotterdam": "فينورد", "feyenoord": "فينورد",
   "club brugge": "كلوب بروج", "galatasaray": "غلطة سراي", "fenerbahce": "فنربخشة", "olympiacos": "أولمبياكوس", "celtic": "سلتيك", "slavia prague": "سلافيا براغ", "sparta prague": "سبارتا براغ",
-  "shakhtar donetsk": "شاختار", "fc copenhagen": "كوبنهاغن", "bodo/glimt": "بودو غليمت", "qarabag": "قره باغ", "red star belgrade": "النجم الأحمر", "union st. gilloise": "سان جيلواز", "tbd": "يتحدد لاحقا",
+  "shakhtar donetsk": "شاختار", "fc copenhagen": "كوبنهاغن", "bodo/glimt": "بودو غليمت", "qarabag": "قره باغ", "red star belgrade": "النجم الأحمر", "union st. gilloise": "سان جيلواز", "deportivo": "ديبورتيفو لاكورونيا", "lask linz": "لاسك لينز", "ce europa": "أوروبا", "al shamal": "الشمال", "neftchi fergana": "نفطشي فرغانة", "tbd": "يتحدد لاحقا",
 };
 const LEAGUES = {
-  "eng.1": ["الدوري الإنجليزي", "eng"], "ksa.1": ["الدوري السعودي", "ksa"], "ksa.kings.cup": ["كأس الملك", "ksa"], "ksa.super_cup": ["السوبر السعودي", "ksa"],
+  "eng.1": ["الدوري الإنجليزي", "eng"], "ksa.1": ["الدوري السعودي", "ksa"], "ksa.kings.cup": ["كأس الملك", "ksa"], 
   "afc.champions": ["نخبة آسيا", "ksa"], "afc.cup": ["أبطال آسيا 2", "ksa"], "esp.1": ["الدوري الإسباني", "esp"], "esp.copa_del_rey": ["كأس الملك الإسباني", "esp"],
-  "esp.super_cup": ["السوبر الإسباني", "esp"], "uefa.champions": ["أبطال أوروبا", "esp"], "uefa.super_cup": ["السوبر الأوروبي", "esp"],
+  "esp.super_cup": ["السوبر الإسباني", "esp"], "uefa.champions": ["أبطال أوروبا", "esp"], "uefa.super_cup": ["السوبر الأوروبي", "esp"], "fifa.intercontinental_cup": ["كأس القارات للأندية", "esp"],
 };
 const teamKey = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ").replace(/\s+/g, " ").trim();
 const teamName = (s) => TEAMS[teamKey(s)] || TEAMS[teamKey(s).replace(/\b(fc|sfc|saudi|cf)\b/g, "").replace(/\s+/g, " ").trim()] || s;

@@ -4,22 +4,19 @@ const BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const SAUDI = ["al hilal", "al nassr", "al ittihad", "al ahli"];
-const SPAIN = ["barcelona", "real madrid"];
-// league slug -> which clubs count there ("all" = every match)
-const LEAGUES: Record<string, "all" | "saudi" | "spain"> = {
-  "eng.1": "all",
-  "ksa.1": "saudi", "ksa.kings.cup": "saudi", "ksa.super_cup": "saudi",
-  "afc.champions": "saudi", "afc.cup": "saudi",
-  "esp.1": "spain", "esp.copa_del_rey": "spain", "esp.super_cup": "spain",
-  "uefa.champions": "spain", "uefa.super_cup": "spain",
+// ESPN club ids, so a namesake club elsewhere in Asia never matches
+const SAUDI = ["929", "817", "2276", "8346"]; // Al Hilal, Al Nassr, Al Ittihad, Al Ahli
+const SPAIN = ["83", "86"]; // Barcelona, Real Madrid
+// league slug -> whose matches count there (null = every match)
+const LEAGUES: Record<string, string[] | null> = {
+  "eng.1": null,
+  "ksa.1": SAUDI, "ksa.kings.cup": SAUDI, "afc.champions": SAUDI, "afc.cup": SAUDI,
+  "esp.1": SPAIN, "esp.copa_del_rey": SPAIN, "esp.super_cup": SPAIN, "uefa.champions": SPAIN, "uefa.super_cup": SPAIN,
+  "fifa.intercontinental_cup": [...SAUDI, ...SPAIN],
 };
 const OFF = /POSTPONED|CANCELED|CANCELLED|ABANDONED|SUSPENDED|FORFEIT/;
 
-const norm = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/-/g, " ").replace(/\b(fc|sfc|saudi|jeddah|riyadh)\b/g, "")
-    .replace(/\s+/g, " ").trim();
-const ymd = (d: Date) => d.toISOString().slice(0, 10).replaceAll("-", "");
+const easternDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
 
 async function rpc(name: string, body: unknown) {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
@@ -34,8 +31,9 @@ async function rpc(name: string, body: unknown) {
 // deno-lint-ignore no-explicit-any
 type Any = any;
 
-async function scoreboard(league: string, from: Date, to: Date): Promise<Any[]> {
-  const r = await fetch(`${BASE}/${league}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=1000`);
+// `dates` is one day (YYYYMMDD) or one month (YYYYMM); ESPN refuses ranges.
+async function scoreboard(league: string, dates: string): Promise<Any[]> {
+  const r = await fetch(`${BASE}/${league}/scoreboard?dates=${dates}&limit=500`, { headers: { "User-Agent": "tawaqoat-sync/1.0" } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return (await r.json()).events ?? [];
 }
@@ -64,29 +62,32 @@ function toRow(league: string, e: Any) {
 }
 
 async function full() {
-  const from = new Date(Date.now() - 2 * 864e5), to = new Date(Date.now() + 200 * 864e5);
-  const report: Record<string, unknown> = {};
-  const events: Record<string, Any[]> = {};
-  await Promise.all(Object.keys(LEAGUES).map(async (l) => {
-    try { events[l] = await scoreboard(l, from, to); } catch (e) { report[l] = String(e); }
+  const now = new Date();
+  const month = (i: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
+  const first = now.getUTCDate() <= 3 ? -1 : 0; // keep the last few results fresh across a month change
+  const months: string[] = [];
+  for (let i = first; i < 3; i++) months.push(month(i).toISOString().slice(0, 7).replace("-", ""));
+  const report: Record<string, unknown> = {}, rows = new Map<string, Any>(), ok: string[] = [];
+  await Promise.all(Object.entries(LEAGUES).map(async ([l, clubs]) => {
+    try {
+      let seen = 0, kept = 0;
+      for (const m of months) {
+        for (const e of await scoreboard(l, m)) {
+          seen++;
+          const r = toRow(l, e) as Any;
+          if (!r || (clubs && !clubs.includes(r.home_id) && !clubs.includes(r.away_id))) continue;
+          if (Date.parse(r.kickoff) < Date.now() - 3 * 864e5) continue;
+          kept++;
+          rows.set(r.id, r);
+        }
+      }
+      if (kept) ok.push(l);
+      report[l] = { seen, kept };
+    } catch (e) { report[l] = String(e); }
   }));
-  // Club ids come from the domestic leagues, so a namesake club elsewhere in Asia never matches.
-  const ids = { saudi: new Map<string, string>(), spain: new Map<string, string>() };
-  for (const [l, group, names] of [["ksa.1", "saudi", SAUDI], ["esp.1", "spain", SPAIN]] as const) {
-    for (const e of events[l] ?? []) for (const x of e.competitions?.[0]?.competitors ?? []) {
-      if (names.includes(norm(x.team.displayName ?? ""))) ids[group].set(String(x.team.id), x.team.displayName);
-    }
-  }
-  const rows: Any[] = [], ok: string[] = [];
-  for (const [l, evs] of Object.entries(events)) {
-    const group = LEAGUES[l];
-    const kept = evs.map((e) => toRow(l, e)).filter((r): r is NonNullable<typeof r> =>
-      !!r && (group === "all" || ids[group].has(r.home_id as string) || ids[group].has(r.away_id as string)));
-    rows.push(...kept);
-    if (kept.length) ok.push(l);
-    report[l] = { events: evs.length, kept: kept.length };
-  }
-  return { report, clubs: { saudi: [...ids.saudi], spain: [...ids.spain] }, ...(await rpc("sync_apply", { p_matches: rows, p_full_leagues: ok, p_until: to })) };
+  // Matches missing from a league are only flagged when every month of it was read.
+  const saved = await rpc("sync_apply", { p_matches: [...rows.values()], p_full_leagues: ok, p_until: new Date(month(3).getTime() - 2 * 864e5) });
+  return { months, report, ...saved };
 }
 
 async function live(plan: Any[]) {
@@ -94,11 +95,12 @@ async function live(plan: Any[]) {
   const rows: Any[] = [], report: Record<string, unknown> = {};
   await Promise.all(plan.map(async (p) => {
     try {
-      const evs = await scoreboard(p.league, new Date(p.from), new Date(p.to));
-      const group = LEAGUES[p.league];
       const known = new Set<string>(p.ids);
-      rows.push(...evs.filter((e) => group === "all" || known.has(String(e.id))).map((e) => toRow(p.league, e)).filter(Boolean));
-      report[p.league] = evs.length;
+      // the plan pads the kickoffs by a day on both sides
+      const days = new Set([easternDay(Date.parse(p.from) + 864e5), easternDay(Date.parse(p.to) - 864e5)]);
+      const evs = (await Promise.all([...days].map((d) => scoreboard(p.league, d)))).flat().filter((e) => known.has(String(e.id)));
+      rows.push(...evs.map((e) => toRow(p.league, e)).filter(Boolean));
+      report[p.league] = `${evs.length}/${known.size}`;
     } catch (e) { report[p.league] = String(e); }
   }));
   return { report, ...(await rpc("sync_apply", { p_matches: rows })) };
