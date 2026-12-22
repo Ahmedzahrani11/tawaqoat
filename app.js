@@ -174,7 +174,7 @@ function matchesView() {
   const sheet = (t, ms) => `<h2 class="day">${t}</h2><div class="sheet">${ms.map(matchRow).join("")}</div>`;
   const me = S.table.find((p) => p.id === S.me.id);
   return `<div class="cols"><div>
-    <button class="strip" data-a="go" data-v="table"><span class="num">${me.rank}</span><span>مركزك من ${plural(S.table.length, "لاعب واحد", "لاعبين", "لاعبين", "لاعب")}</span><span><span class="num">${me.points}</span> نقطة</span></button>
+    <button class="strip" data-a="go" data-v="table"><span>مركزك <b class="num">${me.rank} من ${S.table.length}</b></span><span>نقاطك <b class="num">${me.points}</b></span></button>
     <div class="filters" role="group" aria-label="تصفية المباريات">${F.map(([k, n]) => `<button data-a="filter" data-v="${k}" data-k="f${k}" aria-pressed="${filter === k}">${n}</button>`).join("")}</div>
     ${live.length ? sheet("الحين", live) : ""}
     ${[...groups].map(([k, ms]) => sheet(k, ms)).join("")}
