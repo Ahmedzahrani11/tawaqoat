@@ -7,9 +7,10 @@ const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // ESPN club ids, so a namesake club elsewhere in Asia never matches
 const SAUDI = ["929", "817", "2276", "8346"]; // Al Hilal, Al Nassr, Al Ittihad, Al Ahli
 const SPAIN = ["83", "86"]; // Barcelona, Real Madrid
+const ENGLAND = ["359", "363", "364", "382", "360", "367"]; // Arsenal, Chelsea, Liverpool, Man City, Man United, Tottenham
 // league slug -> whose matches count there (null = every match)
 const LEAGUES: Record<string, string[] | null> = {
-  "eng.1": null,
+  "eng.1": ENGLAND,
   "ksa.1": SAUDI, "ksa.kings.cup": SAUDI, "afc.champions": SAUDI, "afc.cup": SAUDI,
   "esp.1": SPAIN, "esp.copa_del_rey": SPAIN, "esp.super_cup": SPAIN, "uefa.champions": SPAIN, "uefa.super_cup": SPAIN,
   "fifa.intercontinental_cup": [...SAUDI, ...SPAIN],

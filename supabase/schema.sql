@@ -39,6 +39,8 @@ create table private.matches (
   -- pre: not started, in: being played, post: finished, off: postponed or cancelled
   state text not null check (state in ('pre', 'in', 'post', 'off')),
   clock text,
+  -- true: left out of the league by choice; kept with its predictions but never shown or scored
+  excluded boolean not null default false,
   updated_at timestamptz not null default now()
 );
 create index on private.matches (kickoff);
@@ -139,7 +141,7 @@ begin
     return jsonb_build_object('error', 'bad_score'); end if;
   select * into m from private.matches where id = p_match for share;
   if m.id is null then return jsonb_build_object('error', 'no_match'); end if;
-  if m.state <> 'pre' or private.is_locked(m) then return jsonb_build_object('error', 'closed'); end if;
+  if m.excluded or m.state <> 'pre' or private.is_locked(m) then return jsonb_build_object('error', 'closed'); end if;
   insert into private.predictions values (v_me, p_match, p_home, p_away, now())
   on conflict (player_id, match_id) do update set home = excluded.home, away = excluded.away, updated_at = now();
   return jsonb_build_object('ok', true);
@@ -169,7 +171,7 @@ begin
         left join lateral (
           select private.points(x.home, x.away, m.home_score, m.away_score) as pts, m.state = 'in' as live
           from private.predictions x join private.matches m on m.id = x.match_id
-          where x.player_id = p.id and m.state in ('in', 'post')
+          where x.player_id = p.id and not m.excluded and m.state in ('in', 'post')
         ) s on true
         group by p.id) r),
     'matches', (
@@ -190,7 +192,7 @@ begin
       ) order by m.kickoff, m.id), '[]')
       from private.matches m
       where m.kickoff between now() - make_interval(days => least(greatest(coalesce(p_back, 7), 1), 300)) and now() + interval '14 days'
-        and (m.state <> 'off' or exists (select 1 from private.predictions x where x.match_id = m.id and x.player_id = v_me)))
+        and not m.excluded and (m.state <> 'off' or exists (select 1 from private.predictions x where x.match_id = m.id and x.player_id = v_me)))
   );
 end $$;
 
@@ -209,7 +211,7 @@ begin
         jsonb_build_object('home', x.home, 'away', x.away, 'pts',
           case when m.state in ('in', 'post') then private.points(x.home, x.away, m.home_score, m.away_score) end) as pick
       from private.predictions x join private.matches m on m.id = x.match_id
-      where x.player_id = p_player and (p_player = v_me or private.is_locked(m))
+      where x.player_id = p_player and not m.excluded and (p_player = v_me or private.is_locked(m))
       order by m.kickoff desc, m.id limit 50 offset greatest(coalesce(p_offset, 0), 0)) q));
 end $$;
 
@@ -242,7 +244,7 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('league', league, 'from', f, 'to', t, 'ids', ids)), '[]') from (
     select league, min(kickoff) - interval '1 day' f, max(kickoff) + interval '1 day' t, jsonb_agg(id) ids
     from private.matches
-    where kickoff between now() - interval '6 hours' and now() + interval '5 minutes' and state in ('pre', 'in')
+    where kickoff between now() - interval '6 hours' and now() + interval '5 minutes' and state in ('pre', 'in') and not excluded
     group by league) q);
 end $$;
 

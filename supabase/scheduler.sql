@@ -16,7 +16,7 @@ $$;
 create function private.tick() returns void
 language plpgsql set search_path = '' as $$
 begin
-  if exists (select 1 from private.matches where state in ('pre', 'in')
+  if exists (select 1 from private.matches where state in ('pre', 'in') and not excluded
       and kickoff between now() - interval '6 hours' and now() + interval '5 minutes') then
     perform private.call_sync('live');
   end if;
