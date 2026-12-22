@@ -111,6 +111,9 @@ document.addEventListener("submit", async (e) => {
 });
 
 // ---------------------------------------------------------------- views
+const dark = () => document.documentElement.dataset.theme === "dark";
+const MOON = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>`;
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
 const crest = (t) => /^https:\/\//.test(t.logo || "") ? `<img src="${esc(t.logo)}" alt="" loading="lazy" width="40" height="40">` : `<span class="crest"></span>`;
 const team = (t) => `<div class="team">${crest(t)}<span>${esc(teamName(t.name))}</span></div>`;
 const pts = (p, live) => p == null ? "" : `<span class="pts p${p}">${live && p ? "+" : ""}${p}</span>`;
@@ -181,7 +184,7 @@ function matchesView() {
 }
 function tableView(side) {
   const max = Math.max(1, ...S.table.map((p) => p.points)), live = S.table.some((p) => p.live) || S.matches.some((m) => m.state === "in");
-  return `<div class="${side ? "" : "solo"}"><div class="head"><h2>الترتيب</h2><button class="btn alt" data-a="invite">ادع الشباب</button></div>
+  return `<div class="${side ? "" : "solo"}"><div class="head"><h2>الترتيب</h2>${S.invite ? `<button class="btn alt" data-a="invite">ادع لاعب</button>` : ""}</div>
     <ol class="race">${S.table.map((p) => `<li><button class="lane ${p.rank === 1 && p.points ? "first" : ""} ${p.id === S.me.id ? "me" : ""}" style="--w:${Math.round(p.points / max * 100)}%" data-a="player" data-v="${p.id}" data-k="p${p.id}${side ? "s" : ""}">
       <span class="rank">${p.rank}</span><span style="min-width:0"><b>${esc(p.name)}</b><small>${p.exact} بالضبط، ${p.outcome} صحيح، من ${p.played}</small></span>
       <span class="total">${p.points}${p.live ? `<span class="up">+${p.live} مباشر</span>` : ""}</span></button></li>`).join("")}</ol>
@@ -208,7 +211,7 @@ function draw() {
   const k = a?.dataset?.k, y = scrollY, fx = document.querySelector(".filters")?.scrollLeft;
   const cur = view === "matches" ? tab : view === "table" ? "table" : playerId === S.me.id ? "me" : "";
   const T = [["next", "المباريات"], ["past", "النتائج"], ["table", "الترتيب"], ["me", "سجلي"]];
-  $app.innerHTML = `<header class="top"><div><h1>دوري التوقعات</h1><button data-a="go" data-v="me">${esc(S.me.name)}</button></div></header>
+  $app.innerHTML = `<header class="top"><div><h1>دوري التوقعات</h1><div class="acts"><button class="theme" data-a="theme" data-k="theme" aria-label="${dark() ? "الوضع النهاري" : "الوضع الليلي"}">${dark() ? SUN : MOON}</button><button data-a="go" data-v="me">${esc(S.me.name)}</button></div></div></header>
     <nav class="tabs" aria-label="الأقسام">${T.map(([v, n]) => `<button data-a="go" data-v="${v}" data-k="t${v}" ${cur === v ? 'aria-current="page"' : ""}>${n}</button>`).join("")}</nav>
     <main class="wrap">${view === "matches" ? matchesView() : view === "table" ? tableView() : playerView()}</main>`;
   if (fx) document.querySelector(".filters")?.scrollTo(fx, 0);
@@ -278,6 +281,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "filter") { settle(); filter = v; draw(); }
   else if (a === "gate") gate(v);
   else if (a === "retry") load(true);
+  else if (a === "theme") { const t = dark() ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("theme", t); draw(); }
   else if (a === "older") { back = back < 30 ? 30 : 300; b.disabled = true; load(true); }
   else if (a === "morehist") { b.disabled = true; loadHist(playerId, true); }
   else if (a === "invite") {

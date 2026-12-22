@@ -154,7 +154,7 @@ begin
   return jsonb_build_object(
     'now', now(),
     'synced', (select value from private.config where key = 'last_sync'),
-    'invite', (select value from private.config where key = 'invite'),
+    'invite', (select value from private.config where key = 'invite' and exists (select 1 from private.players where id = v_me and is_admin)),
     'me', (select jsonb_build_object('id', id, 'name', name, 'admin', is_admin) from private.players where id = v_me),
     'table', (
       select coalesce(jsonb_agg(to_jsonb(r) order by r.rank, r.name), '[]') from (
