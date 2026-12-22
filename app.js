@@ -164,7 +164,7 @@ function matchesView() {
   // a match just predicted stays in the "missing" list until the filter changes
   list = list.filter((m) => filter === "all" ? true : filter === "todo" ? missing(m) || drafts.has(m.id) : LEAGUES[m.league]?.[1] === filter);
   const todo = S.matches.filter(missing).length;
-  const F = [["all", "الكل"], ...(past ? [] : [["todo", `باقي عليك (${todo})`]]), ["ksa", "السعودية"], ["eng", "الإنجليزي"], ["esp", "مدريد وبرشلونة"]];
+  const F = [["all", "الكل"], ...(past ? [] : [["todo", `باقي عليك (${todo})`]]), ["ksa", "السعودي"], ["eng", "الإنجليزي"], ["esp", "الإسباني"]];
   const live = list.filter((m) => !past && m.locked), rest = list.filter((m) => past || !m.locked);
   const groups = new Map();
   for (const m of rest) { const k = dayName(m.kickoff); groups.set(k, [...(groups.get(k) || []), m]); }
